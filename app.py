@@ -46,9 +46,18 @@ st.set_page_config(page_title="Sentimen Shopee COD", layout="wide")
 LBL = {1: "Positif", 0: "Negatif"}
 COLORS = {"Positif": "#2e9e5b", "Negatif": "#d64545"}
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.path.join(BASE_DIR, "model_sentimen.pkl")
+SAMPLE_PATH = os.path.join(BASE_DIR, "contoh_ulasan.csv")
+METRICS_PATH = os.path.join(BASE_DIR, "metrics.json")
+
 @st.cache_resource
 def load_model():
-    return joblib.load("model_sentimen.pkl")
+    if not os.path.exists(MODEL_PATH):
+        st.error(f"File model tidak ditemukan di: {MODEL_PATH}")
+        st.stop()
+    return joblib.load(MODEL_PATH)
+
 
 @st.cache_data(show_spinner=False)
 def predict_df(texts: tuple):
@@ -72,8 +81,9 @@ tab1, tab2, tab3 = st.tabs(["Dashboard (upload CSV)", "Coba satu komentar", "Eva
 
 with tab1:
     up = st.file_uploader("Upload CSV ulasan", type="csv")
-    use_sample = st.checkbox("Pakai contoh data (contoh_ulasan.csv)", value=up is None and os.path.exists("contoh_ulasan.csv"))
-    df = pd.read_csv(up) if up else (pd.read_csv("contoh_ulasan.csv") if use_sample else None)
+    use_sample = st.checkbox("Pakai contoh data (contoh_ulasan.csv)", value=up is None and os.path.exists(SAMPLE_PATH))
+    df = pd.read_csv(up) if up else (pd.read_csv(SAMPLE_PATH) if use_sample else None)
+
     if df is not None:
         col = st.selectbox("Kolom teks ulasan", df.columns, index=list(df.columns).index("text") if "text" in df.columns else 0)
         df = df.dropna(subset=[col]).copy()
@@ -110,8 +120,9 @@ with tab2:
         st.caption(f"Teks setelah preprocessing: `{c}`")
 
 with tab3:
-    if os.path.exists("metrics.json"):
-        m = json.load(open("metrics.json"))
+    if os.path.exists(METRICS_PATH):
+        m = json.load(open(METRICS_PATH))
+
         st.write(f"Model terbaik: **{m['best_model']}** · data: {m['n_data']:,} (positif {m['n_pos']:,} / negatif {m['n_neg']:,})")
         st.dataframe(pd.DataFrame(m["table"]), width="stretch")
     else:
