@@ -7,7 +7,6 @@ from Sastrawi.StopWordRemover.StopWordRemoverFactory import StopWordRemoverFacto
 
 # ---------- Preprocessing (harus sama dengan di notebook) ----------
 _stemmer = StemmerFactory().create_stemmer()
-# kata negasi sengaja DIPERTAHANKAN karena membalik makna sentimen
 _NEGASI = {"tidak", "tak", "bukan", "belum", "jangan", "kurang", "tanpa"}
 _STOP = set(StopWordRemoverFactory().get_stop_words()) - _NEGASI
 
@@ -32,10 +31,10 @@ def clean_text(text, stem: bool = True) -> str:
     text = str(text).lower()
     text = re.sub(r"http\S+|www\.\S+", " ", text)
     text = re.sub(r"[^a-z\s]", " ", text)
-    text = re.sub(r"(.)\1{2,}", r"\1", text)          # "bagusssss" -> "bagus"
+    text = re.sub(r"(.)\1{2,}", r"\1", text)
     tokens = text.split()
     tokens = [SLANG.get(t, t) for t in tokens]
-    tokens = " ".join(tokens).split()                   # slang bisa jadi 2 kata
+    tokens = " ".join(tokens).split()
     tokens = [t for t in tokens if t not in _STOP and len(t) > 1]
     if stem:
         tokens = [_stem(t) for t in tokens]
@@ -43,6 +42,57 @@ def clean_text(text, stem: bool = True) -> str:
 
 # ---------- Aplikasi ----------
 st.set_page_config(page_title="Sentimen Shopee COD", layout="wide")
+
+# ---------- CSS Sederhana ----------
+st.markdown("""
+<style>
+    /* Latar belakang utama */
+    .stApp {
+        background-color: #f8f9fa;
+    }
+
+    /* Ruang atas halaman */
+    .block-container {
+        padding-top: 2rem;
+        padding-bottom: 2rem;
+    }
+
+    /* Kartu metrik (Total, Positif, Negatif) */
+    [data-testid="stMetric"] {
+        background-color: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 1rem 1.25rem;
+    }
+
+    /* Tab navigasi */
+    .stTabs [data-baseweb="tab"] {
+        font-weight: 600;
+        padding: 0.6rem 1rem;
+    }
+
+    /* Tombol aksi & download */
+    .stButton > button, .stDownloadButton > button {
+        background-color: #ee4d2d;
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        font-weight: 600;
+        padding: 0.45rem 1.2rem;
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        background-color: #d73211;
+        color: #ffffff;
+    }
+
+    /* Area input teks */
+    .stTextArea textarea {
+        border-radius: 6px;
+        border: 1px solid #d1d5db;
+    }
+</style>
+""", unsafe_allow_html=True)
+
 LBL = {1: "Positif", 0: "Negatif"}
 COLORS = {"Positif": "#2e9e5b", "Negatif": "#d64545"}
 
@@ -57,7 +107,6 @@ def load_model():
         st.error(f"File model tidak ditemukan di: {MODEL_PATH}")
         st.stop()
     return joblib.load(MODEL_PATH)
-
 
 @st.cache_data(show_spinner=False)
 def predict_df(texts: tuple):
@@ -97,16 +146,16 @@ with tab1:
         c.metric("Negatif", f"{neg:,}", f"-{neg/n:.1%}", delta_color="inverse")
         l, r = st.columns(2)
         l.plotly_chart(px.pie(df, names="sentimen", hole=.45, color="sentimen", color_discrete_map=COLORS,
-                              title="Proporsi sentimen"), width="stretch")
+                              title="Proporsi sentimen"), use_container_width=True)
         s = st.radio("Kata teratas dari ulasan:", ["Positif", "Negatif"], horizontal=True)
         tw = top_words(df.loc[df.sentimen == s, "clean"])
         r.plotly_chart(px.bar(tw, x="jumlah", y="kata", orientation="h", title=f"Kata teratas - {s}",
                               color_discrete_sequence=[COLORS[s]]).update_yaxes(autorange="reversed"),
-                       width="stretch")
+                       use_container_width=True)
         st.subheader("Tabel hasil")
         flt = st.multiselect("Filter sentimen", ["Positif", "Negatif"], default=["Positif", "Negatif"])
         view = df[df.sentimen.isin(flt)][[col, "sentimen"]]
-        st.dataframe(view, width="stretch", height=300)
+        st.dataframe(view, use_container_width=True, height=300)
         st.download_button("Download hasil (CSV)", df.drop(columns="clean").to_csv(index=False).encode(), "hasil_sentimen.csv")
     else:
         st.info("Upload CSV berisi kolom ulasan untuk melihat dashboard.")
@@ -122,8 +171,7 @@ with tab2:
 with tab3:
     if os.path.exists(METRICS_PATH):
         m = json.load(open(METRICS_PATH))
-
         st.write(f"Model terbaik: **{m['best_model']}** · data: {m['n_data']:,} (positif {m['n_pos']:,} / negatif {m['n_neg']:,})")
-        st.dataframe(pd.DataFrame(m["table"]), width="stretch")
+        st.dataframe(pd.DataFrame(m["table"]), use_container_width=True)
     else:
         st.warning("metrics.json tidak ditemukan.")
